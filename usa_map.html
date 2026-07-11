@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USA Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1923;--surface:#182433;--surface2:#1e2f42;--border:#2a3f55;
+  --accent:#3b82f6;--accent2:#10b981;--warn:#f59e0b;--danger:#ef4444;
+  --text:#e8f0fe;--text2:#8ba3bc;--text3:#4a6580;
+  --radius:8px;--shadow:0 4px 24px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── TOP BAR ── */
+#topbar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap;flex-shrink:0;z-index:10}
+#topbar h1{font-size:15px;font-weight:700;color:#fff;margin-right:4px;white-space:nowrap}
+.sep{width:1px;height:20px;background:var(--border);margin:0 2px;flex-shrink:0}
+.btn{font-size:11px;padding:5px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text);cursor:pointer;font-weight:500;white-space:nowrap;transition:all .15s;display:flex;align-items:center;gap:4px}
+.btn:hover{background:var(--border);color:#fff}
+.btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.danger-on{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.warn-on{background:var(--warn);border-color:var(--warn);color:#000}
+.btn.green-on{background:var(--accent2);border-color:var(--accent2);color:#fff}
+#stat-pill{font-size:11px;padding:4px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;color:var(--text2);white-space:nowrap}
+
+/* ── SEARCH BAR ── */
+#searchbar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+#search-wrap{position:relative;flex:1;min-width:180px;max-width:320px}
+#search-inp{width:100%;font-size:12px;padding:6px 10px 6px 30px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text);outline:none;font-family:inherit}
+#search-inp:focus{border-color:var(--accent)}
+#search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--text3);pointer-events:none}
+#ac-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);z-index:200;display:none;max-height:220px;overflow-y:auto;box-shadow:var(--shadow)}
+.ac-item{padding:8px 12px;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.ac-item:last-child{border:none}
+.ac-item:hover{background:var(--surface2)}
+.ac-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.ac-name{font-weight:500}
+.ac-sub{font-size:10px;color:var(--text2);margin-left:auto}
+#chips{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.chip{font-size:10px;font-weight:600;border-radius:4px;border:1px solid rgba(255,255,255,.15);padding:3px 7px;cursor:pointer;display:flex;align-items:center;gap:4px;color:#fff}
+.chip .cx{opacity:.5;font-size:9px}
+.chip:hover .cx{opacity:1}
+#search-hint{font-size:10px;color:var(--text3);white-space:nowrap}
+
+/* ── ZOOM ROW ── */
+#zrow{display:flex;align-items:center;gap:5px;padding:5px 10px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.zb{font-size:14px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text);cursor:pointer;font-weight:700}
+.zb:hover{background:var(--border)}
+#zv{font-size:11px;color:var(--text2);min-width:38px;text-align:center}
+#progress-wrap{flex:1;min-width:80px;max-width:180px;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;display:none}
+#progress-fill{height:100%;background:var(--accent2);border-radius:3px;transition:width .3s;width:0%}
+#progress-label{font-size:10px;color:var(--text2);white-space:nowrap;display:none}
+#hint-text{font-size:10px;color:var(--text3);font-style:italic}
+kbd{background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:1px 4px;font-size:9px;font-family:inherit}
+
+/* ── MAIN ── */
+#main{display:flex;flex:1;overflow:hidden}
+
+/* ── MAP ── */
+#map-wrap{flex:1;position:relative;overflow:hidden;background:#0d1f33}
+svg#map{width:100%;height:100%;display:block;touch-action:none}
+.piece{cursor:grab}
+.piece.dragging{cursor:grabbing}
+.piece path,.piece polygon{stroke-linejoin:round;transition:filter .1s}
+.piece:hover path{filter:brightness(1.15)}
+.piece.snapped path{filter:none}
+.piece.snapped{cursor:pointer}
+.ghost-path{pointer-events:none;opacity:.2;stroke:#4a7a9b;stroke-width:.5;stroke-dasharray:3,2}
+.slbl{font-size:5.5px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#fff;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.hl-A path{stroke:#fbbf24!important;stroke-width:2.5px!important}
+.hl-B path{stroke:#f87171!important;stroke-width:2.5px!important}
+.quiz-correct path{stroke:#10b981!important;stroke-width:2px!important;filter:brightness(1.2)}
+.quiz-wrong path{stroke:#ef4444!important;stroke-width:2px!important}
+.quiz-target path{stroke:#fbbf24!important;stroke-width:2.5px!important;filter:brightness(1.3)}
+#ocean-bg{fill:#0d1f33}
+
+/* minimap */
+#mm{position:absolute;bottom:10px;right:10px;background:rgba(15,25,35,.9);border:1px solid var(--border);border-radius:8px;overflow:hidden;width:130px;height:82px;pointer-events:none;box-shadow:var(--shadow)}
+#mms{width:100%;height:100%;display:block}
+#vpr{fill:rgba(59,130,246,.12);stroke:#3b82f6;stroke-width:1}
+
+/* lock overlay */
+#lock-ov{position:absolute;inset:0;pointer-events:all;cursor:not-allowed;z-index:5;display:none;background:rgba(0,0,0,.05)}
+#lock-badge{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(239,68,68,.9);color:#fff;font-size:11px;font-weight:700;padding:5px 14px;border-radius:20px;pointer-events:none;white-space:nowrap;box-shadow:var(--shadow)}
+
+/* quiz overlay */
+#quiz-prompt{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(15,25,35,.95);border:1px solid var(--warn);border-radius:12px;padding:10px 18px;text-align:center;pointer-events:none;z-index:6;display:none;min-width:220px;box-shadow:var(--shadow)}
+#quiz-prompt .qbig{font-size:14px;font-weight:700;color:#fff;margin-bottom:2px}
+#quiz-prompt .qsub{font-size:11px;color:var(--text2)}
+
+/* ── SIDE PANEL ── */
+#side{width:250px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border-left:1px solid var(--border)}
+#tabs{display:flex;border-bottom:1px solid var(--border)}
+.tab{flex:1;font-size:11px;font-weight:600;padding:8px 4px;text-align:center;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;transition:.15s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-color:var(--accent)}
+#tab-content{flex:1;overflow-y:auto;padding:12px}
+#tab-content::-webkit-scrollbar{width:4px}
+#tab-content::-webkit-scrollbar-track{background:transparent}
+#tab-content::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+.panel-section{margin-bottom:16px}
+.panel-section h4{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+
+/* info panel */
+#info-empty{color:var(--text3);font-size:12px;font-style:italic;text-align:center;padding:20px 0}
+#info-card{display:none}
+#info-color-bar{height:4px;border-radius:2px;margin-bottom:10px}
+#info-state-name{font-size:18px;font-weight:700;color:#fff;margin-bottom:2px}
+#info-abbr-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;margin-bottom:10px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center}
+.stat-box .sv{font-size:13px;font-weight:700;color:#fff;margin-bottom:1px}
+.stat-box .sl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+.fact-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.fact-row{display:flex;justify-content:space-between;padding:5px 8px;background:var(--surface2);border-radius:5px;font-size:11px;border:1px solid var(--border)}
+.fact-row .fk{color:var(--text2)}.fact-row .fv{font-weight:600;color:#fff}
+.neighbor-chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.nbr{font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;cursor:pointer;border:1px solid rgba(255,255,255,.15);color:#fff}
+.nbr:hover{opacity:.8}
+#flag-emoji{font-size:32px;text-align:center;margin:6px 0}
+
+/* compare */
+.cmp-slot{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:6px;min-height:44px;display:flex;align-items:center;gap:8px}
+.cmp-slot .cs-label{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;flex-shrink:0}
+.cmp-slot .cs-name{font-size:12px;font-weight:600;color:#fff}
+.cmp-slot .cs-empty{font-size:11px;color:var(--text3);font-style:italic}
+.cmp-bar-section{margin:8px 0}
+.cmp-section-title{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;margin-bottom:5px}
+.cmp-row{display:flex;align-items:center;gap=5px;margin-bottom:4px;gap:5px}
+.cmp-label{width:26px;font-size:10px;font-weight:700;flex-shrink:0}
+.cmp-bar-bg{flex:1;height:12px;background:var(--bg);border-radius:3px;overflow:hidden}
+.cmp-bar-fill{height:100%;border-radius:3px;transition:width .4s}
+.cmp-val{font-size:9px;color:var(--text2);min-width:72px;text-align:right;white-space:nowrap}
+.cmp-verdict{background:linear-gradient(135deg,var(--surface2),var(--bg));border:1px solid var(--accent);border-radius:8px;padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:var(--accent);margin-top:8px;line-height:1.5}
+.cmp-hint{color:var(--text3);font-size:11px;font-style:italic;text-align:center;padding:10px 0}
+
+/* quiz */
+.quiz-score-box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+.qsb{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center}
+.qsb .qn{font-size:18px;font-weight:700;color:#fff}
+.qsb .ql{font-size:9px;color:var(--text3);text-transform:uppercase}
+.qsb.correct .qn{color:var(--accent2)}
+.qsb.wrong .qn{color:var(--danger)}
+#quiz-log{max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.qlog-item{display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 6px;border-radius:4px;background:var(--surface2)}
+.qlog-icon{font-size:12px}
+
+/* settings */
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)}
+.setting-row:last-child{border:none}
+.setting-label{font-size:12px;color:var(--text)}
+.setting-sub{font-size:10px;color:var(--text3);margin-top:1px}
+.toggle{width:36px;height:20px;border-radius:10px;background:var(--border);position:relative;cursor:pointer;transition:.2s;flex-shrink:0}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.2s}
+.toggle.on::after{left:19px}
+.color-scheme-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.cs-opt{width:22px;height:22px;border-radius:4px;cursor:pointer;border:2px solid transparent;transition:.15s}
+.cs-opt.selected{border-color:#fff}
+
+/* tray */
+#tray-wrap{padding:8px 10px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;display:none}
+#tray-title{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;margin-bottom:5px}
+#tray{display:flex;flex-wrap:wrap;gap:3px;max-height:72px;overflow-y:auto}
+.tc{font-size:9px;font-weight:700;border-radius:4px;border:1px solid rgba(255,255,255,.15);color:#fff;cursor:grab;padding:3px 7px}
+.tc:hover{opacity:.8}
+
+/* timer */
+#timer-display{font-size:22px;font-weight:700;color:var(--warn);font-variant-numeric:tabular-nums;text-align:center;padding:6px;background:var(--surface2);border-radius:8px;border:1px solid var(--border);margin-bottom:8px;letter-spacing:2px}
+
+/* loading */
+#loading-ov{position:absolute;inset:0;background:rgba(13,31,51,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:50;border-radius:0}
+#loading-ov .lt{font-size:14px;font-weight:600;color:var(--text)}
+#loading-ov .lb{width:200px;height:4px;background:var(--surface2);border-radius:2px;overflow:hidden}
+#loading-ov .lf{height:100%;background:var(--accent);border-radius:2px;transition:width .3s;width:0%}
+
+/* tooltip */
+#tooltip{position:fixed;background:rgba(15,25,35,.95);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:11px;color:#fff;pointer-events:none;z-index:100;display:none;box-shadow:var(--shadow);max-width:160px}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <h1>🗺 USA Explorer</h1>
+  <div class="sep"></div>
+  <button class="btn on" id="bFR">✋ Free Move</button>
+  <button class="btn" id="bPZ">🧩 Puzzle</button>
+  <button class="btn" id="bCM">⚖️ Compare</button>
+  <button class="btn" id="bQZ">🎯 Quiz</button>
+  <div class="sep"></div>
+  <button class="btn on" id="bGH">🗺 Map ON</button>
+  <button class="btn on" id="bSN">🧲 Snap ON</button>
+  <button class="btn" id="bLK">🔒 Lock</button>
+  <button class="btn" id="bSH" style="display:none">🔀 Shuffle</button>
+  <button class="btn" id="bSOL" style="display:none">💡 Solution</button>
+  <div class="sep"></div>
+  <span id="stat-pill">Loading…</span>
+</div>
+
+<!-- SEARCH BAR -->
+<div id="searchbar">
+  <div id="search-wrap">
+    <span id="search-icon">🔍</span>
+    <input id="search-inp" placeholder="Search a state…">
+    <div id="ac-drop"></div>
+  </div>
+  <button class="btn" id="bAddAll">Add All</button>
+  <button class="btn" id="bClearAll">Clear All</button>
+  <span id="search-hint">0 on canvas</span>
+  <div id="chips"></div>
+</div>
+
+<!-- ZOOM ROW -->
+<div id="zrow">
+  <span style="font-size:11px;color:var(--text3)">🔍 View:</span>
+  <button class="zb" id="bZO">−</button>
+  <span id="zv">100%</span>
+  <button class="zb" id="bZI">+</button>
+  <button class="btn" id="bZF">Fit All</button>
+  <button class="btn" id="bZR">Reset</button>
+  <div class="sep"></div>
+  <div id="progress-wrap"><div id="progress-fill"></div></div>
+  <span id="progress-label"></span>
+  <div class="sep"></div>
+  <span id="hint-text"><kbd>Space</kbd>+drag = pan · scroll = zoom · middle-click drag = pan</span>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="map-wrap">
+    <svg id="map" viewBox="0 0 960 600">
+      <rect id="ocean-bg" width="960" height="600"/>
+      <g id="zg">
+        <g id="gl"></g>
+        <g id="pl"></g>
+      </g>
+    </svg>
+    <div id="loading-ov">
+      <div class="lt">Loading US States…</div>
+      <div class="lb"><div class="lf" id="lf"></div></div>
+    </div>
+    <div id="lock-ov"><div id="lock-badge">🔒 View Locked — click states to inspect</div></div>
+    <div id="quiz-prompt"><div class="qbig" id="qp-big"></div><div class="qsub" id="qp-sub"></div></div>
+    <div id="mm">
+      <svg id="mms" viewBox="0 0 960 600">
+        <rect width="960" height="600" fill="#0d1f33"/>
+        <g id="mmg"></g>
+        <rect id="vpr" x="0" y="0" width="960" height="600"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- SIDE -->
+  <div id="side">
+    <div id="tabs">
+      <div class="tab active" data-tab="info">📍 Info</div>
+      <div class="tab" data-tab="compare">⚖️ Compare</div>
+      <div class="tab" data-tab="quiz">🎯 Quiz</div>
+      <div class="tab" data-tab="settings">⚙️ Settings</div>
+    </div>
+    <div id="tab-content">
+      <!-- INFO TAB -->
+      <div id="tab-info">
+        <div id="info-empty">Click any state to see detailed information</div>
+        <div id="info-card">
+          <div id="info-color-bar"></div>
+          <div id="flag-emoji"></div>
+          <div id="info-state-name"></div>
+          <div id="info-abbr-badge"></div>
+          <div class="stat-grid" id="info-stats"></div>
+          <div class="fact-list" id="info-facts"></div>
+          <div class="panel-section" style="margin-top:10px">
+            <h4>Bordering States</h4>
+            <div class="neighbor-chips" id="info-neighbors"></div>
+          </div>
+        </div>
+      </div>
+      <!-- COMPARE TAB -->
+      <div id="tab-compare" style="display:none">
+        <div class="panel-section">
+          <h4>Select Mode</h4>
+          <div style="display:flex;gap:4px;margin-bottom:8px">
+            <button class="btn on" id="cmp-click-btn">Click Map</button>
+            <button class="btn" id="cmp-srch-btn">Search</button>
+          </div>
+          <div id="cmp-click-area">
+            <div class="cmp-slot" id="cmp-slot-A">
+              <div class="cs-label" style="background:#fbbf24;color:#000">A</div>
+              <div class="cs-empty">Click a state on the map</div>
+            </div>
+            <div class="cmp-slot" id="cmp-slot-B">
+              <div class="cs-label" style="background:#f87171;color:#fff">B</div>
+              <div class="cs-empty">Click another state</div>
+            </div>
+          </div>
+          <div id="cmp-search-area" style="display:none">
+            <div style="margin-bottom:6px;position:relative">
+              <label style="font-size:10px;color:var(--text3);margin-bottom:3px;display:block">STATE A</label>
+              <input id="csi1" placeholder="Search state…" style="width:100%;font-size:11px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);outline:none;font-family:inherit">
+              <div id="cac1" style="position:absolute;left:0;right:0;top:100%;background:var(--surface);border:1px solid var(--border);border-radius:6px;z-index:300;display:none;max-height:140px;overflow-y:auto;box-shadow:var(--shadow)"></div>
+              <div id="csr1" style="font-size:10px;color:var(--accent);min-height:14px;margin-top:3px"></div>
+            </div>
+            <div style="position:relative">
+              <label style="font-size:10px;color:var(--text3);margin-bottom:3px;display:block">STATE B</label>
+              <input id="csi2" placeholder="Search state…" style="width:100%;font-size:11px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);outline:none;font-family:inherit">
+              <div id="cac2" style="position:absolute;left:0;right:0;top:100%;background:var(--surface);border:1px solid var(--border);border-radius:6px;z-index:300;display:none;max-height:140px;overflow-y:auto;box-shadow:var(--shadow)"></div>
+              <div id="csr2" style="font-size:10px;color:var(--accent);min-height:14px;margin-top:3px"></div>
+            </div>
+          </div>
+          <button class="btn" id="cmp-clear" style="margin-top:6px;width:100%;justify-content:center">✕ Clear Compare</button>
+        </div>
+        <div id="cmp-output"></div>
+      </div>
+      <!-- QUIZ TAB -->
+      <div id="tab-quiz" style="display:none">
+        <div class="panel-section">
+          <h4>Quiz Mode</h4>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">
+            <button class="btn on" id="qtype-name" style="flex:1;justify-content:center">Name It</button>
+            <button class="btn" id="qtype-capital" style="flex:1;justify-content:center">Capital</button>
+            <button class="btn" id="qtype-abbr" style="flex:1;justify-content:center">Abbrev</button>
+          </div>
+          <button class="btn green-on" id="bQuizStart" style="width:100%;justify-content:center;padding:8px">▶ Start Quiz</button>
+          <button class="btn danger-on" id="bQuizStop" style="width:100%;justify-content:center;padding:8px;display:none">⏹ Stop Quiz</button>
+        </div>
+        <div id="timer-display" style="display:none">0:00</div>
+        <div class="quiz-score-box">
+          <div class="qsb correct"><div class="qn" id="q-correct">0</div><div class="ql">Correct</div></div>
+          <div class="qsb wrong"><div class="qn" id="q-wrong">0</div><div class="ql">Wrong</div></div>
+          <div class="qsb"><div class="qn" id="q-remain">48</div><div class="ql">Left</div></div>
+        </div>
+        <div id="quiz-log"></div>
+      </div>
+      <!-- SETTINGS TAB -->
+      <div id="tab-settings" style="display:none">
+        <div class="panel-section">
+          <h4>Color Scheme</h4>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn on" id="cs-classic" onclick="setColorScheme('classic')">Classic</button>
+            <button class="btn" id="cs-ocean" onclick="setColorScheme('ocean')">Ocean</button>
+            <button class="btn" id="cs-forest" onclick="setColorScheme('forest')">Forest</button>
+            <button class="btn" id="cs-sunset" onclick="setColorScheme('sunset')">Sunset</button>
+            <button class="btn" id="cs-mono" onclick="setColorScheme('mono')">Mono</button>
+          </div>
+        </div>
+        <div class="panel-section">
+          <h4>Display</h4>
+          <div class="setting-row">
+            <div><div class="setting-label">Show Labels</div><div class="setting-sub">State abbreviations on pieces</div></div>
+            <div class="toggle on" id="tog-labels" onclick="toggleSetting('labels',this)"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Show Ghost Outlines</div><div class="setting-sub">Target positions on map</div></div>
+            <div class="toggle on" id="tog-ghosts" onclick="toggleSetting('ghosts',this)"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Snap to Position</div><div class="setting-sub">Auto-lock when close enough</div></div>
+            <div class="toggle on" id="tog-snap" onclick="toggleSetting('snap',this)"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Animations</div><div class="setting-sub">Smooth transitions</div></div>
+            <div class="toggle on" id="tog-anim" onclick="toggleSetting('anim',this)"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Minimap</div><div class="setting-sub">Overview in corner</div></div>
+            <div class="toggle on" id="tog-mm" onclick="toggleSetting('minimap',this)"></div>
+          </div>
+        </div>
+        <div class="panel-section">
+          <h4>Snap Distance</h4>
+          <input type="range" min="10" max="100" value="50" id="snap-dist" style="width:100%;accent-color:var(--accent)">
+          <div style="font-size:10px;color:var(--text3);margin-top:3px">Current: <span id="snap-dist-val">50</span>px</div>
+        </div>
+        <div class="panel-section">
+          <h4>About</h4>
+          <div style="font-size:11px;color:var(--text2);line-height:1.6">
+            48 contiguous US states • Real Census Bureau geography • Natural Earth projection • Click, drag, compare, quiz
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TRAY -->
+<div id="tray-wrap">
+  <div id="tray-title">📦 Tray — unplaced states</div>
+  <div id="tray"></div>
+</div>
+
+<div id="tooltip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════════════════
+const FIPS={"01":"AL","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":"DE","12":"FL","13":"GA","16":"ID","17":"IL","18":"IN","19":"IA","20":"KS","21":"KY","22":"LA","23":"ME","24":"MD","25":"MA","26":"MI","27":"MN","28":"MS","29":"MO","30":"MT","31":"NE","32":"NV","33":"NH","34":"NJ","35":"NM","36":"NY","37":"NC","38":"ND","39":"OH","40":"OK","41":"OR","42":"PA","44":"RI","45":"SC","46":"SD","47":"TN","48":"TX","49":"UT","50":"VT","51":"VA","53":"WA","54":"WV","55":"WI","56":"WY"};
+const SNAME={AL:"Alabama",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming"};
+const CAPITAL={AL:"Montgomery",AZ:"Phoenix",AR:"Little Rock",CA:"Sacramento",CO:"Denver",CT:"Hartford",DE:"Dover",FL:"Tallahassee",GA:"Atlanta",ID:"Boise",IL:"Springfield",IN:"Indianapolis",IA:"Des Moines",KS:"Topeka",KY:"Frankfort",LA:"Baton Rouge",ME:"Augusta",MD:"Annapolis",MA:"Boston",MI:"Lansing",MN:"St. Paul",MS:"Jackson",MO:"Jefferson City",MT:"Helena",NE:"Lincoln",NV:"Carson City",NH:"Concord",NJ:"Trenton",NM:"Santa Fe",NY:"Albany",NC:"Raleigh",ND:"Bismarck",OH:"Columbus",OK:"Oklahoma City",OR:"Salem",PA:"Harrisburg",RI:"Providence",SC:"Columbia",SD:"Pierre",TN:"Nashville",TX:"Austin",UT:"Salt Lake City",VT:"Montpelier",VA:"Richmond",WA:"Olympia",WV:"Charleston",WI:"Madison",WY:"Cheyenne"};
+const REGION={AL:"South",AZ:"West",AR:"South",CA:"West",CO:"West",CT:"Northeast",DE:"South",FL:"South",GA:"South",ID:"West",IL:"Midwest",IN:"Midwest",IA:"Midwest",KS:"Midwest",KY:"South",LA:"South",ME:"Northeast",MD:"South",MA:"Northeast",MI:"Midwest",MN:"Midwest",MS:"South",MO:"Midwest",MT:"West",NE:"Midwest",NV:"West",NH:"Northeast",NJ:"Northeast",NM:"West",NY:"Northeast",NC:"South",ND:"Midwest",OH:"Midwest",OK:"South",OR:"West",PA:"Northeast",RI:"Northeast",SC:"South",SD:"Midwest",TN:"South",TX:"South",UT:"West",VT:"Northeast",VA:"South",WA:"West",WV:"South",WI:"Midwest",WY:"West"};
+const STATEHOOD={AL:1819,AZ:1912,AR:1836,CA:1850,CO:1876,CT:1788,DE:1787,FL:1845,GA:1788,ID:1890,IL:1818,IN:1816,IA:1846,KS:1861,KY:1792,LA:1812,ME:1820,MD:1788,MA:1788,MI:1837,MN:1858,MS:1817,MO:1821,MT:1889,NE:1867,NV:1864,NH:1788,NJ:1787,NM:1912,NY:1788,NC:1789,ND:1889,OH:1803,OK:1907,OR:1859,PA:1787,RI:1790,SC:1788,SD:1889,TN:1796,TX:1845,UT:1896,VT:1791,VA:1788,WA:1889,WV:1863,WI:1848,WY:1890};
+// [land mi², total mi², population 2023 est]
+const AREAS={AL:[50645,52420,5108468],AZ:[113594,113990,7431344],AR:[52035,53179,3067732],CA:[155779,163696,38965193],CO:[103642,104094,5877610],CT:[4842,5543,3617176],DE:[1948,2489,1031890],FL:[53625,65758,22610726],GA:[57513,59425,11029227],ID:[82643,83569,1939033],IL:[55519,57914,12549689],IN:[35826,36420,6862199],IA:[55857,56273,3207004],KS:[81759,82278,2940865],KY:[39486,40408,4526154],LA:[43204,52378,4573749],ME:[30843,35380,1395722],MD:[9707,12407,6180253],MA:[7800,10554,7001399],MI:[56804,96714,10037261],MN:[79627,86936,5737915],MS:[46923,48432,2940057],MO:[68742,69707,6196156],MT:[145546,147040,1122867],NE:[76824,77358,1978116],NV:[109781,110572,3194176],NH:[8953,9349,1402054],NJ:[7354,8723,9290841],NM:[121298,121590,2114371],NY:[47126,54555,19571216],NC:[48618,53819,10835491],ND:[69001,70698,779261],OH:[40861,44826,11785935],OK:[68595,69899,4053824],OR:[95988,98379,4233358],PA:[44743,46054,13002700],RI:[1034,1545,1095962],SC:[30061,32020,5282634],SD:[75811,77116,919318],TN:[41235,42144,7126489],TX:[261232,268596,30503301],UT:[82170,84897,3417734],VT:[9216,9616,647464],VA:[39490,42775,8715698],WA:[66456,71298,7812880],WV:[24038,24230,1775156],WI:[54158,65496,5910955],WY:[97093,97813,584057]};
+const ADJ={ME:["NH"],NH:["ME","VT","MA"],VT:["NH","NY","MA"],MA:["RI","CT","NY","NH","VT"],RI:["MA","CT"],CT:["RI","MA","NY"],NY:["NJ","PA","VT","MA","CT"],NJ:["NY","PA","DE","MD"],PA:["NY","NJ","DE","MD","WV","OH"],DE:["MD","PA","NJ"],MD:["DE","PA","WV","VA"],VA:["MD","WV","KY","TN","NC"],WV:["MD","VA","KY","OH","PA"],NC:["VA","TN","SC","GA"],SC:["GA","NC"],GA:["FL","AL","TN","NC","SC"],FL:["GA","AL"],AL:["FL","GA","TN","MS"],MS:["LA","TN","AL","AR"],TN:["KY","VA","NC","GA","AL","MS","AR","MO"],KY:["MO","IL","IN","OH","WV","VA","TN"],OH:["PA","WV","KY","IN","MI"],IN:["IL","KY","OH","MI"],IL:["WI","IA","MO","KY","IN"],WI:["MN","IA","IL","MI"],MI:["WI","IN","OH"],MN:["ND","SD","IA","WI"],IA:["MN","WI","IL","MO","NE","SD"],MO:["IA","IL","KY","TN","AR","OK","KS","NE"],AR:["MO","TN","MS","LA","TX","OK"],LA:["TX","AR","MS"],TX:["NM","OK","AR","LA"],OK:["KS","MO","AR","TX","NM","CO"],KS:["NE","MO","OK","CO"],NE:["SD","IA","MO","KS","CO","WY"],SD:["ND","MN","IA","NE","WY","MT"],ND:["MT","SD","MN"],MT:["ID","WY","SD","ND"],WY:["MT","ID","UT","CO","NE","SD"],CO:["WY","NE","KS","OK","NM","UT"],NM:["UT","CO","OK","TX","AZ"],UT:["ID","WY","CO","NM","AZ","NV"],NV:["OR","ID","UT","AZ","CA"],AZ:["CA","NV","UT","NM"],CA:["OR","NV","AZ"],OR:["WA","ID","NV","CA"],WA:["OR","ID"],ID:["WA","OR","MT","WY","UT","NV"]};
+const FLAGS={AL:"🏳",AZ:"🌵",AR:"💎",CA:"🐻",CO:"⛰",CT:"🦅",DE:"🔵",FL:"🌴",GA:"🍑",ID:"💎",IL:"🌽",IN:"🏎",IA:"🌽",KS:"🌻",KY:"🏇",LA:"🎷",ME:"🦞",MD:"🦀",MA:"🫐",MI:"🚗",MN:"🌲",MS:"🎸",MO:"🏛",MT:"🦌",NE:"🌾",NV:"🎰",NH:"🍁",NJ:"🏙",NM:"🌶",NY:"🗽",NC:"🏔",ND:"🌾",OH:"🏭",OK:"🤠",OR:"🌲",PA:"🔔",RI:"⚓",SC:"🌴",SD:"🗿",TN:"🎵",TX:"🤠",UT:"🏜",VT:"🍁",VA:"🏛",WA:"☕",WV:"⛏",WI:"🧀",WY:"🤠"};
+
+// Color schemes
+const COLOR_SCHEMES={
+  classic:{"WA":"#4e79a7","OR":"#59a14f","CA":"#b07aa1","NV":"#4e79a7","ID":"#e15759","MT":"#4e79a7","WY":"#b07aa1","UT":"#f28e2b","AZ":"#59a14f","CO":"#e15759","NM":"#f28e2b","ND":"#59a14f","SD":"#e15759","NE":"#4e79a7","KS":"#59a14f","OK":"#4e79a7","TX":"#e15759","MN":"#e15759","IA":"#b07aa1","MO":"#59a14f","AR":"#b07aa1","LA":"#4e79a7","WI":"#4e79a7","IL":"#b07aa1","MS":"#59a14f","MI":"#e15759","IN":"#59a14f","TN":"#4e79a7","AL":"#b07aa1","GA":"#59a14f","OH":"#b07aa1","KY":"#f28e2b","SC":"#f28e2b","FL":"#e15759","NC":"#b07aa1","VA":"#59a14f","WV":"#b07aa1","PA":"#4e79a7","NY":"#e15759","MD":"#f28e2b","DE":"#59a14f","NJ":"#b07aa1","CT":"#4e79a7","RI":"#b07aa1","MA":"#59a14f","VT":"#e15759","NH":"#f28e2b","ME":"#b07aa1"},
+  ocean:{"WA":"#0077b6","OR":"#0096c7","CA":"#00b4d8","NV":"#48cae4","ID":"#90e0ef","MT":"#0077b6","WY":"#0096c7","UT":"#00b4d8","AZ":"#48cae4","CO":"#0077b6","NM":"#0096c7","ND":"#00b4d8","SD":"#48cae4","NE":"#90e0ef","KS":"#0077b6","OK":"#0096c7","TX":"#00b4d8","MN":"#48cae4","IA":"#90e0ef","MO":"#0077b6","AR":"#0096c7","LA":"#00b4d8","WI":"#48cae4","IL":"#90e0ef","MS":"#0077b6","MI":"#0096c7","IN":"#00b4d8","TN":"#48cae4","AL":"#90e0ef","GA":"#0077b6","OH":"#0096c7","KY":"#00b4d8","SC":"#48cae4","FL":"#90e0ef","NC":"#0077b6","VA":"#0096c7","WV":"#00b4d8","PA":"#48cae4","NY":"#90e0ef","MD":"#0077b6","DE":"#0096c7","NJ":"#00b4d8","CT":"#48cae4","RI":"#90e0ef","MA":"#0077b6","VT":"#0096c7","NH":"#00b4d8","ME":"#48cae4"},
+  forest:{"WA":"#1b4332","OR":"#2d6a4f","CA":"#40916c","NV":"#52b788","ID":"#74c69d","MT":"#1b4332","WY":"#2d6a4f","UT":"#40916c","AZ":"#52b788","CO":"#74c69d","NM":"#95d5b2","ND":"#1b4332","SD":"#2d6a4f","NE":"#40916c","KS":"#52b788","OK":"#74c69d","TX":"#95d5b2","MN":"#1b4332","IA":"#2d6a4f","MO":"#40916c","AR":"#52b788","LA":"#74c69d","WI":"#1b4332","IL":"#2d6a4f","MS":"#40916c","MI":"#52b788","IN":"#74c69d","TN":"#1b4332","AL":"#2d6a4f","GA":"#40916c","OH":"#52b788","KY":"#74c69d","SC":"#95d5b2","FL":"#1b4332","NC":"#2d6a4f","VA":"#40916c","WV":"#52b788","PA":"#74c69d","NY":"#95d5b2","MD":"#1b4332","DE":"#2d6a4f","NJ":"#40916c","CT":"#52b788","RI":"#74c69d","MA":"#95d5b2","VT":"#1b4332","NH":"#2d6a4f","ME":"#40916c"},
+  sunset:{"WA":"#9b2226","OR":"#ae2012","CA":"#bb3e03","NV":"#ca6702","ID":"#ee9b00","MT":"#9b2226","WY":"#ae2012","UT":"#bb3e03","AZ":"#ca6702","CO":"#ee9b00","NM":"#94d2bd","ND":"#9b2226","SD":"#ae2012","NE":"#bb3e03","KS":"#ca6702","OK":"#ee9b00","TX":"#94d2bd","MN":"#9b2226","IA":"#ae2012","MO":"#bb3e03","AR":"#ca6702","LA":"#ee9b00","WI":"#9b2226","IL":"#ae2012","MS":"#bb3e03","MI":"#ca6702","IN":"#ee9b00","TN":"#94d2bd","AL":"#9b2226","GA":"#ae2012","OH":"#bb3e03","KY":"#ca6702","SC":"#ee9b00","FL":"#94d2bd","NC":"#9b2226","VA":"#ae2012","WV":"#bb3e03","PA":"#ca6702","NY":"#ee9b00","MD":"#9b2226","DE":"#ae2012","NJ":"#bb3e03","CT":"#ca6702","RI":"#ee9b00","MA":"#9b2226","VT":"#ae2012","NH":"#bb3e03","ME":"#ca6702"},
+  mono:{}
+};
+// mono: all one blue-grey shade with slight variation
+Object.keys(SNAME).forEach((a,i)=>{COLOR_SCHEMES.mono[a]=`hsl(210,${20+i%4*5}%,${35+i%6*4}%)`;});
+
+let currentScheme="classic";
+function getColor(abbr){return(COLOR_SCHEMES[currentScheme]||COLOR_SCHEMES.classic)[abbr]||"#4e79a7";}
+
+// ══════════════════════════════════════════════════════════════
+// SVG / ZOOM
+// ══════════════════════════════════════════════════════════════
+const svgEl=document.getElementById("map");
+const zg=document.getElementById("zg"),gl=document.getElementById("gl"),pl=document.getElementById("pl");
+const mmg=document.getElementById("mmg"),vpr=document.getElementById("vpr");
+let zx=0,zy=0,zs=1;
+const MINZ=0.1,MAXZ=8;
+function applyZ(){
+  zg.setAttribute("transform",`translate(${zx},${zy}) scale(${zs})`);
+  document.getElementById("zv").textContent=Math.round(zs*100)+"%";
+  vpr.setAttribute("x",Math.max(0,-zx/zs));vpr.setAttribute("y",Math.max(0,-zy/zs));
+  vpr.setAttribute("width",Math.min(960,960/zs));vpr.setAttribute("height",Math.min(600,600/zs));
+}
+function clampZ(){zx=Math.max(-960*zs,Math.min(960*zs,zx));zy=Math.max(-600*zs,Math.min(600*zs,zy));}
+function zoomBy(f,cx,cy){cx=cx??480;cy=cy??300;const ns=Math.max(MINZ,Math.min(MAXZ,zs*f));zx=cx-(cx-zx)*(ns/zs);zy=cy-(cy-zy)*(ns/zs);zs=ns;clampZ();applyZ();}
+function svgR(e){const pt=svgEl.createSVGPoint();const s=e.touches?e.touches[0]:e;pt.x=s.clientX;pt.y=s.clientY;return pt.matrixTransform(svgEl.getScreenCTM().inverse());}
+function svgW(e){const r=svgR(e);return{x:(r.x-zx)/zs,y:(r.y-zy)/zs};}
+function getTx(g){const t=g.getAttribute("transform")||"translate(0,0)";const m=t.match(/translate\(([^,]+),([^)]+)\)/);return m?[+m[1],+m[2]]:[0,0];}
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+let imode="free"; // free|puzzle|compare|quiz
+let settings={labels:true,ghosts:true,snap:true,anim:true,minimap:true};
+let snapDist=50;
+let locked=false,solOn=false;
+let solved=new Set();
+let drag=null,dragOX=0,dragOY=0,didDrag=false;
+let pos={};
+let spDown=false,pan=false,psx=0,psy=0,ppx=0,ppy=0;
+let cmpSel=[null,null],cmpMode="click";
+let cmpSearchSel=[null,null];
+let quizType="name",quizActive=false,quizQ=null,quizCorrect=0,quizWrong=0,quizLog=[];
+let quizTimer=null,quizSeconds=0;
+let stFeats=[];
+let allItems={};
+let activeTab="info";
+let tooltip=document.getElementById("tooltip");
+
+// ══════════════════════════════════════════════════════════════
+// LOAD
+// ══════════════════════════════════════════════════════════════
+async function load(){
+  setLF(20);
+  const us=await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json");
+  setLF(60);
+  const proj=d3.geoAlbersUsa().scale(1300).translate([487.5,305]);
+  const pathFn=d3.geoPath().projection(proj);
+  const feats=topojson.feature(us,us.objects.states).features;
+  setLF(80);
+  stFeats=feats.filter(f=>FIPS[String(f.id).padStart(2,"0")]).map(f=>{
+    const fips=String(f.id).padStart(2,"0"),abbr=FIPS[fips];
+    const d=pathFn(f),c=pathFn.centroid(f);
+    return{id:"s"+abbr,abbr,name:SNAME[abbr],pathStr:d,cx:c[0],cy:c[1]};
+  }).filter(s=>s.pathStr&&!isNaN(s.cx));
+  setLF(100);
+  document.getElementById("loading-ov").style.display="none";
+  initCanvas();
+  setupSearchBar();
+  setupCompareSearch();
+  applyZ();
+}
+function setLF(p){document.getElementById("lf").style.width=p+"%";}
+
+// ══════════════════════════════════════════════════════════════
+// CANVAS
+// ══════════════════════════════════════════════════════════════
+function initCanvas(){
+  pl.innerHTML="";gl.innerHTML="";mmg.innerHTML="";
+  allItems={};solved=new Set();
+  // ghosts
+  stFeats.forEach(s=>{
+    const g=document.createElementNS("http://www.w3.org/2000/svg","path");
+    g.setAttribute("class","ghost-path");g.setAttribute("d",s.pathStr);
+    g.setAttribute("fill",getColor(s.abbr));gl.appendChild(g);
+    const m=document.createElementNS("http://www.w3.org/2000/svg","path");
+    m.setAttribute("fill",getColor(s.abbr));m.setAttribute("opacity","0.7");
+    m.setAttribute("stroke","rgba(255,255,255,.3)");m.setAttribute("stroke-width","0.5");
+    m.setAttribute("d",s.pathStr);mmg.appendChild(m);
+  });
+  if(imode==="puzzle"){
+    initPuzzle();
+  } else if(imode==="compare"||imode==="quiz"){
+    stFeats.forEach(s=>addPiece(s,0,0));
+  } else {
+    stFeats.forEach((s,i)=>addPiece(s,pos[s.id]?pos[s.id][0]:(Math.random()-.5)*800,pos[s.id]?pos[s.id][1]:(Math.random()-.5)*500));
+  }
+  document.getElementById("chips").innerHTML="";
+  updateHint();updateStat();
+  document.getElementById("tray-wrap").style.display=imode==="puzzle"?"block":"none";
+  document.getElementById("progress-wrap").style.display=imode==="puzzle"?"block":"none";
+  document.getElementById("progress-label").style.display=imode==="puzzle"?"block":"none";
+  gl.style.opacity=settings.ghosts?1:0;
+}
+
+function initPuzzle(){
+  const tray=document.getElementById("tray");tray.innerHTML="";
+  stFeats.forEach(s=>{
+    const tx=(Math.random()-.5)*900,ty=(Math.random()-.5)*560;
+    addPiece(s,tx,ty);
+    // tray chip
+    const ch=document.createElement("div");
+    ch.className="tc";ch.id="tc-"+s.abbr;ch.textContent=s.abbr;
+    ch.style.background=getColor(s.abbr);ch.title=s.name;
+    ch.addEventListener("mousedown",e=>{
+      if(solved.has(s.id))return;
+      const el=document.getElementById("pc-"+s.id);if(!el)return;
+      const sp=svgW(e);dragOX=s.cx;dragOY=s.cy;
+      el.setAttribute("transform",`translate(${sp.x-dragOX},${sp.y-dragOY})`);
+      pl.appendChild(el);drag=el;drag._sid=s.id;el.classList.add("dragging");e.preventDefault();
+    });
+    tray.appendChild(ch);
+  });
+}
+
+function makePiece(s){
+  const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+  g.setAttribute("class","piece");g.setAttribute("id","pc-"+s.id);g.dataset.id=s.id;g.dataset.abbr=s.abbr;
+  g.dataset.cx=s.cx;g.dataset.cy=s.cy;
+  const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+  p.setAttribute("d",s.pathStr);p.setAttribute("fill",getColor(s.abbr));
+  g.appendChild(p);
+  if(settings.labels){
+    const t=document.createElementNS("http://www.w3.org/2000/svg","text");
+    t.setAttribute("class","slbl");t.setAttribute("x",s.cx);t.setAttribute("y",s.cy);
+    t.textContent=s.abbr;g.appendChild(t);
+  }
+  g.addEventListener("mousedown",e=>pieceMD(e,g,s));
+  g.addEventListener("touchstart",e=>pieceMD(e,g,s),{passive:false});
+  g.addEventListener("click",()=>{if(!didDrag)onPieceClick(s,g);});
+  g.addEventListener("mouseenter",()=>showTooltip(s));
+  g.addEventListener("mouseleave",()=>{tooltip.style.display="none";});
+  return g;
+}
+
+function addPiece(s,tx,ty){
+  if(document.getElementById("pc-"+s.id))return;
+  allItems[s.id]=s;
+  const g=makePiece(s);
+  g.setAttribute("transform",`translate(${tx},${ty})`);
+  pl.appendChild(g);
+}
+
+function showTooltip(s){
+  const a=AREAS[s.abbr];
+  tooltip.innerHTML=`<strong>${s.name}</strong><br><span style="color:var(--text2);font-size:10px">Pop: ${a?a[2].toLocaleString():"N/A"} · ${REGION[s.abbr]||""}</span>`;
+  tooltip.style.display="block";
+  document.addEventListener("mousemove",moveTooltip,{once:false});
+}
+function moveTooltip(e){tooltip.style.left=(e.clientX+12)+"px";tooltip.style.top=(e.clientY-10)+"px";}
+
+// ══════════════════════════════════════════════════════════════
+// PIECE CLICK
+// ══════════════════════════════════════════════════════════════
+function onPieceClick(s,g){
+  if(imode==="quiz"){doQuizAnswer(s);return;}
+  if(imode==="compare"&&cmpMode==="click"){doCmpClick(s);return;}
+  showInfoPanel(s);
+  switchTab("info");
+}
+
+// ══════════════════════════════════════════════════════════════
+// DRAG
+// ══════════════════════════════════════════════════════════════
+function pieceMD(e,g,s){
+  if(locked||spDown||pan)return;
+  e.preventDefault();e.stopPropagation();didDrag=false;
+  if(imode==="puzzle"&&solved.has(s.id)){showInfoPanel(s);return;}
+  if(imode==="quiz"||imode==="compare")return;
+  const sp=svgW(e);const[tx,ty]=getTx(g);
+  dragOX=sp.x-tx;dragOY=sp.y-ty;drag=g;drag._sid=s.id;
+  g.classList.add("dragging");pl.appendChild(g);
+}
+svgEl.addEventListener("mousedown",e=>{if(e.button===1){e.preventDefault();startPan(e);}else if(spDown&&e.button===0){e.preventDefault();startPan(e);}});
+function startPan(e){if(locked)return;pan=true;const r=svgR(e);psx=r.x;psy=r.y;ppx=zx;ppy=zy;svgEl.style.cursor="move";}
+svgEl.addEventListener("mousemove",e=>{
+  if(pan){e.preventDefault();const r=svgR(e);zx=ppx+(r.x-psx);zy=ppy+(r.y-psy);clampZ();applyZ();return;}
+  if(!drag)return;e.preventDefault();didDrag=true;
+  const sp=svgW(e);drag.setAttribute("transform",`translate(${sp.x-dragOX},${sp.y-dragOY})`);
+});
+svgEl.addEventListener("mouseup",e=>{if(pan){pan=false;svgEl.style.cursor="";return;}endDrag();});
+svgEl.addEventListener("mouseleave",()=>{if(pan){pan=false;svgEl.style.cursor="";}});
+svgEl.addEventListener("touchmove",e=>{if(!drag)return;e.preventDefault();didDrag=true;const sp=svgW(e);drag.setAttribute("transform",`translate(${sp.x-dragOX},${sp.y-dragOY})`);},{passive:false});
+svgEl.addEventListener("touchend",endDrag);
+svgEl.addEventListener("wheel",e=>{if(locked)return;e.preventDefault();const r=svgR(e);zoomBy(e.deltaY<0?1.12:.89,r.x,r.y);},{passive:false});
+function endDrag(){
+  if(!drag)return;drag.classList.remove("dragging");
+  const sid=drag._sid;const[tx,ty]=getTx(drag);pos[sid]=[tx,ty];
+  if(imode==="puzzle"&&Math.sqrt(tx*tx+ty*ty)<snapDist&&settings.snap){
+    drag.setAttribute("transform","translate(0,0)");drag.classList.add("snapped");
+    solved.add(sid);
+    const tc=document.getElementById("tc-"+drag.dataset.abbr);if(tc)tc.style.opacity="0.3";
+    updateProgress();updateStat();
+  }
+  drag=null;
+}
+document.addEventListener("keydown",e=>{if(e.code==="Space"){spDown=true;if(!locked)svgEl.style.cursor="move";e.preventDefault();}});
+document.addEventListener("keyup",e=>{if(e.code==="Space"){spDown=false;if(!pan)svgEl.style.cursor="";}});
+
+function updateProgress(){
+  const pct=Math.round(solved.size/48*100);
+  document.getElementById("progress-fill").style.width=pct+"%";
+  document.getElementById("progress-label").textContent=`${solved.size}/48 (${pct}%)`;
+  if(solved.size===48){
+    document.getElementById("progress-label").textContent="🎉 Complete!";
+    document.getElementById("progress-fill").style.background="var(--accent2)";
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// INFO PANEL
+// ══════════════════════════════════════════════════════════════
+function showInfoPanel(s){
+  document.getElementById("info-empty").style.display="none";
+  document.getElementById("info-card").style.display="block";
+  const color=getColor(s.abbr);
+  document.getElementById("info-color-bar").style.background=color;
+  document.getElementById("flag-emoji").textContent=FLAGS[s.abbr]||"🏳";
+  document.getElementById("info-state-name").textContent=s.name;
+  const badge=document.getElementById("info-abbr-badge");
+  badge.textContent=s.abbr;badge.style.background=color+"33";badge.style.color=color;badge.style.border=`1px solid ${color}55`;
+  const a=AREAS[s.abbr];
+  const stats=document.getElementById("info-stats");
+  stats.innerHTML=`
+    <div class="stat-box"><div class="sv">${a?a[2].toLocaleString():"N/A"}</div><div class="sl">Population</div></div>
+    <div class="stat-box"><div class="sv">${a?a[0].toLocaleString():"N/A"}</div><div class="sl">Land mi²</div></div>
+    <div class="stat-box"><div class="sv">${a?(a[1]-a[0]).toLocaleString():"N/A"}</div><div class="sl">Water mi²</div></div>
+    <div class="stat-box"><div class="sv">${a?a[1].toLocaleString():"N/A"}</div><div class="sl">Total mi²</div></div>`;
+  const facts=document.getElementById("info-facts");
+  facts.innerHTML=`
+    <div class="fact-row"><span class="fk">Capital</span><span class="fv">${CAPITAL[s.abbr]||"N/A"}</span></div>
+    <div class="fact-row"><span class="fk">Region</span><span class="fv">${REGION[s.abbr]||"N/A"}</span></div>
+    <div class="fact-row"><span class="fk">Statehood</span><span class="fv">${STATEHOOD[s.abbr]||"N/A"}</span></div>
+    <div class="fact-row"><span class="fk">Abbr</span><span class="fv">${s.abbr}</span></div>
+    <div class="fact-row"><span class="fk">Pop Density</span><span class="fv">${a?Math.round(a[2]/a[0]):0}/mi²</span></div>`;
+  const nbrs=document.getElementById("info-neighbors");
+  nbrs.innerHTML=(ADJ[s.abbr]||[]).map(ab=>`<div class="nbr" style="background:${getColor(ab)}33;border-color:${getColor(ab)}55;color:${getColor(ab)}" onclick="clickNeighbor('${ab}')">${ab}</div>`).join("");
+}
+function clickNeighbor(abbr){
+  const s=stFeats.find(x=>x.abbr===abbr);if(s)showInfoPanel(s);
+  // flash the state
+  const g=document.getElementById("pc-s"+abbr);
+  if(g){g.classList.add("quiz-target");setTimeout(()=>g.classList.remove("quiz-target"),800);}
+}
+
+// ══════════════════════════════════════════════════════════════
+// COMPARE
+// ══════════════════════════════════════════════════════════════
+function clearHL(){document.querySelectorAll(".hl-A,.hl-B").forEach(g=>g.classList.remove("hl-A","hl-B"));}
+function applyHL(){
+  clearHL();
+  const sA=cmpMode==="click"?cmpSel[0]:cmpSearchSel[0];
+  const sB=cmpMode==="click"?cmpSel[1]:cmpSearchSel[1];
+  if(sA){const g=document.getElementById("pc-"+sA.id);if(g)g.classList.add("hl-A");}
+  if(sB){const g=document.getElementById("pc-"+sB.id);if(g)g.classList.add("hl-B");}
+  const out=document.getElementById("cmp-output");
+  if(sA&&sB)renderCmp(sA,sB,out);
+  else{out.innerHTML=`<div class="cmp-hint">${sA?"Select state B":"Select two states"}</div>`;}
+}
+function doCmpClick(s){
+  if(!cmpSel[0]||cmpSel[1]){cmpSel=[s,null];}
+  else if(cmpSel[0].id===s.id){cmpSel=[null,null];}
+  else{cmpSel[1]=s;}
+  updateCmpSlots();applyHL();
+}
+function updateCmpSlots(){
+  const slotA=document.getElementById("cmp-slot-A");
+  const slotB=document.getElementById("cmp-slot-B");
+  const sA=cmpSel[0],sB=cmpSel[1];
+  slotA.innerHTML=`<div class="cs-label" style="background:#fbbf24;color:#000">A</div>${sA?`<div class="cs-name" style="color:${getColor(sA.abbr)}">${sA.name}</div>`:`<div class="cs-empty">Click a state on the map</div>`}`;
+  slotB.innerHTML=`<div class="cs-label" style="background:#f87171;color:#fff">B</div>${sB?`<div class="cs-name" style="color:${getColor(sB.abbr)}">${sB.name}</div>`:`<div class="cs-empty">Click another state</div>`}`;
+}
+function renderCmp(sA,sB,el){
+  const dA=AREAS[sA.abbr],dB=AREAS[sB.abbr];
+  if(!dA||!dB){el.innerHTML='<div class="cmp-hint">Area data unavailable</div>';return;}
+  const lA=dA[0],lB=dB[0],wA=dA[1]-dA[0],wB=dB[1]-dB[0],pA=dA[2],pB=dB[2];
+  const mL=Math.max(lA,lB)||1,mW=Math.max(wA,wB)||1,mP=Math.max(pA,pB)||1;
+  const big=lA>=lB?sA:sB,sm=lA<lB?sA:sB;
+  const pct=((Math.abs(lA-lB)/Math.min(lA,lB))*100).toFixed(1);
+  const f=n=>n.toLocaleString();
+  const bar=(v,m,c)=>`<div class="cmp-bar-bg"><div class="cmp-bar-fill" style="width:${v/m*100}%;background:${c}"></div></div>`;
+  el.innerHTML=`
+    <div class="cmp-bar-section">
+      <div class="cmp-section-title">Land Area (mi²)</div>
+      <div class="cmp-row"><div class="cmp-label" style="color:${getColor(sA.abbr)}">${sA.abbr}</div>${bar(lA,mL,getColor(sA.abbr))}<div class="cmp-val">${f(lA)}</div></div>
+      <div class="cmp-row"><div class="cmp-label" style="color:${getColor(sB.abbr)}">${sB.abbr}</div>${bar(lB,mL,getColor(sB.abbr))}<div class="cmp-val">${f(lB)}</div></div>
+    </div>
+    <div class="cmp-bar-section">
+      <div class="cmp-section-title">Water Area (mi²)</div>
+      <div class="cmp-row"><div class="cmp-label" style="color:${getColor(sA.abbr)}">${sA.abbr}</div>${bar(wA,mW,getColor(sA.abbr))}<div class="cmp-val">${f(wA)}</div></div>
+      <div class="cmp-row"><div class="cmp-label" style="color:${getColor(sB.abbr)}">${sB.abbr}</div>${bar(wB,mW,getColor(sB.abbr))}<div class="cmp-val">${f(wB)}</div></div>
+    </div>
+    <div class="cmp-bar-section">
+      <div class="cmp-section-title">Population</div>
+      <div class="cmp-row"><div class="cmp-label" style="color:${getColor(sA.abbr)}">${sA.abbr}</div>${bar(pA,mP,getColor(sA.abbr))}<div class="cmp-val">${f(pA)}</div></div>
+      <div class="cmp-row"><div class="cmp-label" style="color:${getColor(sB.abbr)}">${sB.abbr}</div>${bar(pB,mP,getColor(sB.abbr))}<div class="cmp-val">${f(pB)}</div></div>
+    </div>
+    <div class="cmp-verdict">${big.name} is <strong>${pct}%</strong> larger than ${sm.name} by land area</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
+      <div class="stat-box"><div class="sv" style="color:${getColor(sA.abbr)}">${CAPITAL[sA.abbr]}</div><div class="sl">${sA.abbr} Capital</div></div>
+      <div class="stat-box"><div class="sv" style="color:${getColor(sB.abbr)}">${CAPITAL[sB.abbr]}</div><div class="sl">${sB.abbr} Capital</div></div>
+      <div class="stat-box"><div class="sv" style="color:${getColor(sA.abbr)}">${STATEHOOD[sA.abbr]}</div><div class="sl">${sA.abbr} Statehood</div></div>
+      <div class="stat-box"><div class="sv" style="color:${getColor(sB.abbr)}">${STATEHOOD[sB.abbr]}</div><div class="sl">${sB.abbr} Statehood</div></div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// QUIZ
+// ══════════════════════════════════════════════════════════════
+let quizPool=[];
+function startQuiz(){
+  quizActive=true;quizCorrect=0;quizWrong=0;quizLog=[];quizSeconds=0;
+  quizPool=[...stFeats].sort(()=>Math.random()-.5);
+  document.getElementById("bQuizStart").style.display="none";
+  document.getElementById("bQuizStop").style.display="";
+  document.getElementById("timer-display").style.display="block";
+  document.getElementById("quiz-prompt").style.display="block";
+  updateQuizScore();
+  quizTimer=setInterval(()=>{quizSeconds++;const m=Math.floor(quizSeconds/60),s=quizSeconds%60;document.getElementById("timer-display").textContent=`${m}:${s<10?"0"+s:s}`;},1000);
+  nextQuizQ();
+}
+function stopQuiz(){
+  quizActive=false;clearInterval(quizTimer);quizTimer=null;
+  document.getElementById("bQuizStart").style.display="";
+  document.getElementById("bQuizStop").style.display="none";
+  document.getElementById("timer-display").style.display="none";
+  document.getElementById("quiz-prompt").style.display="none";
+  clearHL();document.querySelectorAll(".quiz-target,.quiz-correct,.quiz-wrong").forEach(g=>{g.classList.remove("quiz-target","quiz-correct","quiz-wrong");});
+}
+function nextQuizQ(){
+  if(!quizPool.length){stopQuiz();document.getElementById("quiz-prompt").style.display="block";document.getElementById("qp-big").textContent="🎉 Done!";document.getElementById("qp-sub").textContent=`Score: ${quizCorrect}/${quizCorrect+quizWrong}`;return;}
+  quizQ=quizPool.pop();
+  const g=document.getElementById("pc-"+quizQ.id);
+  document.querySelectorAll(".quiz-target").forEach(x=>x.classList.remove("quiz-target"));
+  if(g){g.classList.add("quiz-target");pl.appendChild(g);}
+  let prompt="",sub="";
+  if(quizType==="name"){prompt=`What state is highlighted?`;sub="Click the correct state name (coming next)";}
+  else if(quizType==="capital"){prompt=`Capital of which state is ${CAPITAL[quizQ.abbr]}?`;sub="Click the correct state on the map";}
+  else if(quizType==="abbr"){prompt=`Which state has abbreviation "${quizQ.abbr}"?`;sub="Click the correct state on the map";}
+  document.getElementById("qp-big").textContent=prompt;
+  document.getElementById("qp-sub").textContent=sub;
+  document.getElementById("q-remain").textContent=quizPool.length;
+}
+function doQuizAnswer(s){
+  if(!quizActive||!quizQ)return;
+  const correct=s.id===quizQ.id;
+  const g=document.getElementById("pc-"+s.id);
+  const tg=document.getElementById("pc-"+quizQ.id);
+  if(correct){
+    quizCorrect++;if(g){g.classList.remove("quiz-target");g.classList.add("quiz-correct");setTimeout(()=>g.classList.remove("quiz-correct"),700);}
+  } else {
+    quizWrong++;if(g){g.classList.add("quiz-wrong");setTimeout(()=>g.classList.remove("quiz-wrong"),700);}
+    if(tg&&tg!==g){tg.classList.remove("quiz-target");tg.classList.add("quiz-correct");setTimeout(()=>tg.classList.remove("quiz-correct"),700);}
+  }
+  quizLog.unshift({correct,guess:s.name,answer:quizQ.name});
+  if(quizLog.length>20)quizLog.pop();
+  updateQuizScore();
+  setTimeout(nextQuizQ,700);
+}
+function updateQuizScore(){
+  document.getElementById("q-correct").textContent=quizCorrect;
+  document.getElementById("q-wrong").textContent=quizWrong;
+  const log=document.getElementById("quiz-log");
+  log.innerHTML=quizLog.slice(0,10).map(l=>`<div class="qlog-item"><span class="qlog-icon">${l.correct?"✅":"❌"}</span><span>${l.correct?l.answer:`${l.guess} → ${l.answer}`}</span></div>`).join("");
+}
+
+// ══════════════════════════════════════════════════════════════
+// SEARCH BAR
+// ══════════════════════════════════════════════════════════════
+function setupSearchBar(){
+  const inp=document.getElementById("search-inp"),ac=document.getElementById("ac-drop");
+  inp.addEventListener("input",()=>{
+    const q=inp.value.toLowerCase().trim();if(!q){ac.style.display="none";return;}
+    const hits=stFeats.filter(s=>s.name.toLowerCase().includes(q)||s.abbr.toLowerCase().includes(q)).slice(0,8);
+    if(!hits.length){ac.style.display="none";return;}
+    ac.style.display="block";
+    ac.innerHTML=hits.map(s=>`<div class="ac-item" data-id="${s.id}"><span class="ac-dot" style="background:${getColor(s.abbr)}"></span><span class="ac-name">${s.name}</span><span class="ac-sub">${s.abbr}</span></div>`).join("");
+    ac.querySelectorAll(".ac-item").forEach(el=>el.addEventListener("mousedown",e=>{e.preventDefault();const f=stFeats.find(x=>x.id===el.dataset.id);if(f){highlightState(f.abbr);inp.value="";ac.style.display="none";}}));
+  });
+  inp.addEventListener("blur",()=>setTimeout(()=>ac.style.display="none",150));
+  document.getElementById("bAddAll").addEventListener("click",()=>{stFeats.forEach(s=>addPiece(s,pos[s.id]?pos[s.id][0]:(Math.random()-.5)*800,pos[s.id]?pos[s.id][1]:(Math.random()-.5)*500));updateHint();});
+  document.getElementById("bClearAll").addEventListener("click",()=>{pl.innerHTML="";allItems={};document.getElementById("chips").innerHTML="";updateHint();updateStat();});
+}
+function highlightState(abbr){
+  const g=document.getElementById("pc-s"+abbr);
+  if(!g)return;
+  g.classList.add("quiz-target");setTimeout(()=>g.classList.remove("quiz-target"),1200);
+  const s=stFeats.find(x=>x.abbr===abbr);if(s)showInfoPanel(s);
+  switchTab("info");
+}
+function updateHint(){document.getElementById("search-hint").textContent=Object.keys(allItems).length+" on canvas";}
+function updateStat(){
+  const el=document.getElementById("stat-pill");
+  if(imode==="puzzle")el.textContent=`Puzzle: ${solved.size}/48`;
+  else if(imode==="compare")el.textContent="Compare Mode";
+  else if(imode==="quiz")el.textContent="Quiz Mode";
+  else el.textContent=`${Object.keys(allItems).length} states`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// COMPARE SEARCH
+// ══════════════════════════════════════════════════════════════
+function setupCompareSearch(){
+  function setupCSInp(inpId,acId,slot){
+    const inp=document.getElementById(inpId),ac=document.getElementById(acId);
+    inp.addEventListener("input",()=>{
+      const q=inp.value.toLowerCase().trim();if(!q){ac.style.display="none";return;}
+      const hits=stFeats.filter(s=>s.name.toLowerCase().includes(q)||s.abbr.toLowerCase().includes(q)).slice(0,6);
+      if(!hits.length){ac.style.display="none";return;}
+      ac.style.display="block";
+      ac.innerHTML=hits.map(s=>`<div class="ac-item" data-id="${s.id}" style="padding:6px 10px"><span class="ac-dot" style="background:${getColor(s.abbr)}"></span><span class="ac-name">${s.name}</span></div>`).join("");
+      ac.querySelectorAll(".ac-item").forEach(el=>el.addEventListener("mousedown",e=>{
+        e.preventDefault();const f=stFeats.find(x=>x.id===el.dataset.id);if(!f)return;
+        cmpSearchSel[slot]=f;inp.value=f.name;ac.style.display="none";
+        document.getElementById(slot===0?"csr1":"csr2").innerHTML=`<span style="color:${getColor(f.abbr)}">${f.name} (${f.abbr})</span>`;
+        if(cmpSearchSel[0]&&cmpSearchSel[1])renderCmp(cmpSearchSel[0],cmpSearchSel[1],document.getElementById("cmp-output"));
+        applyHL();
+      }));
+    });
+    inp.addEventListener("blur",()=>setTimeout(()=>ac.style.display="none",150));
+  }
+  setupCSInp("csi1","cac1",0);setupCSInp("csi2","cac2",1);
+}
+
+// ══════════════════════════════════════════════════════════════
+// SETTINGS
+// ══════════════════════════════════════════════════════════════
+function toggleSetting(key,el){
+  settings[key]=!settings[key];el.classList.toggle("on",settings[key]);
+  if(key==="ghosts")gl.style.opacity=settings.ghosts?1:0;
+  if(key==="snap")document.getElementById("bSN").classList.toggle("on",settings.snap);
+  if(key==="minimap")document.getElementById("mm").style.display=settings.minimap?"block":"none";
+  if(key==="labels")initCanvas();
+}
+function setColorScheme(scheme){
+  currentScheme=scheme;
+  document.querySelectorAll("[id^='cs-']").forEach(b=>b.classList.remove("on"));
+  document.getElementById("cs-"+scheme)?.classList.add("on");
+  // re-color all pieces
+  stFeats.forEach(s=>{
+    const g=document.getElementById("pc-"+s.id);
+    if(g){const p=g.querySelector("path");if(p)p.setAttribute("fill",getColor(s.abbr));}
+    const gh=gl.querySelector(`[id]`);
+  });
+  // rebuild ghosts
+  gl.innerHTML="";mmg.innerHTML="";
+  stFeats.forEach(s=>{
+    const g=document.createElementNS("http://www.w3.org/2000/svg","path");
+    g.setAttribute("class","ghost-path");g.setAttribute("d",s.pathStr);g.setAttribute("fill",getColor(s.abbr));gl.appendChild(g);
+    const m=document.createElementNS("http://www.w3.org/2000/svg","path");
+    m.setAttribute("fill",getColor(s.abbr));m.setAttribute("opacity","0.7");m.setAttribute("stroke","rgba(255,255,255,.3)");m.setAttribute("stroke-width","0.5");m.setAttribute("d",s.pathStr);mmg.appendChild(m);
+    const pg=document.getElementById("pc-"+s.id);if(pg){const pp=pg.querySelector("path");if(pp)pp.setAttribute("fill",getColor(s.abbr));}
+    const tc=document.getElementById("tc-"+s.abbr);if(tc)tc.style.background=getColor(s.abbr);
+  });
+  gl.style.opacity=settings.ghosts?1:0;
+}
+document.getElementById("snap-dist").addEventListener("input",function(){snapDist=+this.value;document.getElementById("snap-dist-val").textContent=this.value;});
+
+// ══════════════════════════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════════════════════════
+function switchTab(tab){
+  activeTab=tab;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===tab));
+  ["info","compare","quiz","settings"].forEach(t=>document.getElementById("tab-"+t).style.display=t===tab?"block":"none");
+}
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>switchTab(t.dataset.tab)));
+
+// ══════════════════════════════════════════════════════════════
+// TOOLBAR BUTTONS
+// ══════════════════════════════════════════════════════════════
+function setIMode(m){
+  imode=m;
+  ["bFR","bPZ","bCM","bQZ"].forEach(id=>document.getElementById(id).classList.remove("on"));
+  document.getElementById(m==="free"?"bFR":m==="puzzle"?"bPZ":m==="compare"?"bCM":"bQZ").classList.add("on");
+  document.getElementById("bSH").style.display=m==="puzzle"?"flex":"none";
+  document.getElementById("bSOL").style.display=m==="puzzle"?"flex":"none";
+  document.getElementById("quiz-prompt").style.display="none";
+  if(quizActive)stopQuiz();
+  cmpSel=[null,null];cmpSearchSel=[null,null];clearHL();
+  if(m==="compare")switchTab("compare");
+  if(m==="quiz")switchTab("quiz");
+  initCanvas();
+}
+document.getElementById("bFR").addEventListener("click",()=>setIMode("free"));
+document.getElementById("bPZ").addEventListener("click",()=>setIMode("puzzle"));
+document.getElementById("bCM").addEventListener("click",()=>setIMode("compare"));
+document.getElementById("bQZ").addEventListener("click",()=>setIMode("quiz"));
+document.getElementById("bGH").addEventListener("click",function(){settings.ghosts=!settings.ghosts;gl.style.opacity=settings.ghosts?1:0;this.textContent=settings.ghosts?"🗺 Map ON":"🗺 Map OFF";this.classList.toggle("on",settings.ghosts);document.getElementById("tog-ghosts")?.classList.toggle("on",settings.ghosts);});
+document.getElementById("bSN").addEventListener("click",function(){settings.snap=!settings.snap;this.textContent=settings.snap?"🧲 Snap ON":"🧲 Snap OFF";this.classList.toggle("on",settings.snap);document.getElementById("tog-snap")?.classList.toggle("on",settings.snap);});
+document.getElementById("bLK").addEventListener("click",function(){locked=!locked;this.textContent=locked?"🔓 Unlock":"🔒 Lock";this.classList.toggle("danger-on",locked);document.getElementById("lock-ov").style.display=locked?"block":"none";if(locked){document.getElementById("lock-ov").onclick=function(e){this.style.pointerEvents="none";const el=document.elementFromPoint(e.clientX,e.clientY);this.style.pointerEvents="all";const g=el&&el.closest(".piece");if(g){const s=stFeats.find(x=>x.id===g.dataset.id);if(s){showInfoPanel(s);switchTab("info");}}};}});
+document.getElementById("bSH").addEventListener("click",()=>{initCanvas();});
+document.getElementById("bSOL").addEventListener("click",function(){solOn=!solOn;this.textContent=solOn?"❌ Hide":"💡 Solution";this.classList.toggle("on",solOn);if(solOn){pl.querySelectorAll(".piece").forEach(g=>{g.setAttribute("transform","translate(0,0)");g.classList.add("snapped");});solved=new Set(stFeats.map(s=>s.id));updateProgress();updateStat();}else initCanvas();});
+document.getElementById("bZI").addEventListener("click",()=>zoomBy(1.3,480,300));
+document.getElementById("bZO").addEventListener("click",()=>zoomBy(.77,480,300));
+document.getElementById("bZF").addEventListener("click",()=>{const all=pl.querySelectorAll(".piece");if(!all.length)return;let mx=1e9,my=1e9,xx=-1e9,xy=-1e9;all.forEach(g=>{try{const b=g.getBBox();const[tx,ty]=getTx(g);mx=Math.min(mx,b.x+tx);my=Math.min(my,b.y+ty);xx=Math.max(xx,b.x+b.width+tx);xy=Math.max(xy,b.y+b.height+ty);}catch{}});if(!isFinite(mx))return;const pad=40,cw=xx-mx+pad*2,ch=xy-my+pad*2;const ns=Math.min(MAXZ,Math.min(960/cw,600/ch));zs=ns;zx=pad*ns-mx*ns;zy=pad*ns-my*ns;applyZ();});
+document.getElementById("bZR").addEventListener("click",()=>{zx=0;zy=0;zs=1;applyZ();});
+document.getElementById("cmp-click-btn").addEventListener("click",function(){cmpMode="click";this.classList.add("on");document.getElementById("cmp-srch-btn").classList.remove("on");document.getElementById("cmp-click-area").style.display="";document.getElementById("cmp-search-area").style.display="none";clearHL();});
+document.getElementById("cmp-srch-btn").addEventListener("click",function(){cmpMode="search";this.classList.add("on");document.getElementById("cmp-click-btn").classList.remove("on");document.getElementById("cmp-search-area").style.display="";document.getElementById("cmp-click-area").style.display="none";clearHL();});
+document.getElementById("cmp-clear").addEventListener("click",()=>{cmpSel=[null,null];cmpSearchSel=[null,null];clearHL();updateCmpSlots();document.getElementById("cmp-output").innerHTML="";["csi1","csi2"].forEach(id=>document.getElementById(id).value="");["csr1","csr2"].forEach(id=>document.getElementById(id).innerHTML="");});
+document.getElementById("bQuizStart").addEventListener("click",startQuiz);
+document.getElementById("bQuizStop").addEventListener("click",stopQuiz);
+["qtype-name","qtype-capital","qtype-abbr"].forEach(id=>{
+  document.getElementById(id).addEventListener("click",function(){
+    quizType=id.replace("qtype-","");
+    document.querySelectorAll("[id^='qtype-']").forEach(b=>b.classList.remove("on"));
+    this.classList.add("on");
+  });
+});
+
+// keyboard shortcuts
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="1")setIMode("free");
+  if(e.key==="2")setIMode("puzzle");
+  if(e.key==="3")setIMode("compare");
+  if(e.key==="4")setIMode("quiz");
+  if(e.key==="r"||e.key==="R"){zx=0;zy=0;zs=1;applyZ();}
+});
+
+load();
+</script>
+</body></html>
